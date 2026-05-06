@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Todo Uygulaması</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #f0f2f5;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      padding: 40px 16px;
+    }
+
+    .container {
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+      width: 100%;
+      max-width: 480px;
+      padding: 32px;
+      height: fit-content;
+    }
+
+    h1 {
+      font-size: 1.6rem;
+      color: #1a1a2e;
+      margin-bottom: 24px;
+    }
+
+    .input-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 24px;
+    }
+
+    .input-row input {
+      flex: 1;
+      padding: 10px 14px;
+      border: 2px solid #e0e0e0;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .input-row input:focus {
+      border-color: #6c63ff;
+    }
+
+    .input-row button {
+      padding: 10px 18px;
+      background: #6c63ff;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .input-row button:hover {
+      background: #574fd6;
+    }
+
+    .input-row button:disabled {
+      background: #aaa;
+      cursor: not-allowed;
+    }
+
+    .filters {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .filters button {
+      flex: 1;
+      padding: 7px;
+      border: 2px solid #e0e0e0;
+      background: #fff;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      cursor: pointer;
+      color: #555;
+      transition: all 0.2s;
+    }
+
+    .filters button.active {
+      border-color: #6c63ff;
+      color: #6c63ff;
+      font-weight: 600;
+    }
+
+    .todo-list {
+      list-style: none;
+    }
+
+    .todo-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 0;
+      border-bottom: 1px solid #f0f0f0;
+      animation: fadeIn 0.2s ease;
+    }
+
+    .todo-item:last-child {
+      border-bottom: none;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(-6px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .todo-item input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      accent-color: #6c63ff;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .todo-item span {
+      flex: 1;
+      font-size: 0.95rem;
+      color: #333;
+      word-break: break-word;
+    }
+
+    .todo-item.done span {
+      text-decoration: line-through;
+      color: #aaa;
+    }
+
+    .todo-item .delete-btn {
+      background: none;
+      border: none;
+      color: #ccc;
+      font-size: 1.1rem;
+      cursor: pointer;
+      padding: 2px 6px;
+      border-radius: 4px;
+      transition: color 0.2s;
+    }
+
+    .todo-item .delete-btn:hover {
+      color: #e74c3c;
+    }
+
+    .footer {
+      margin-top: 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.82rem;
+      color: #999;
+    }
+
+    .footer button {
+      background: none;
+      border: none;
+      color: #e74c3c;
+      cursor: pointer;
+      font-size: 0.82rem;
+    }
+
+    .footer button:hover {
+      text-decoration: underline;
+    }
+
+    .empty {
+      text-align: center;
+      color: #bbb;
+      padding: 32px 0;
+      font-size: 0.9rem;
+    }
+
+    .loading {
+      text-align: center;
+      color: #aaa;
+      padding: 32px 0;
+      font-size: 0.9rem;
+    }
+
+    .error-bar {
+      background: #fff0f0;
+      border: 1px solid #fcc;
+      border-radius: 8px;
+      color: #c0392b;
+      font-size: 0.85rem;
+      padding: 10px 14px;
+      margin-bottom: 16px;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Yapılacaklar</h1>
+
+    <div class="input-row">
+      <input type="text" id="todoInput" placeholder="Yeni görev ekle..." />
+      <button id="addBtn" onclick="addTodo()">Ekle</button>
+    </div>
+
+    <div id="errorBar" class="error-bar"></div>
+
+    <div class="filters">
+      <button class="active" onclick="setFilter('all', this)">Tümü</button>
+      <button onclick="setFilter('active', this)">Aktif</button>
+      <button onclick="setFilter('done', this)">Tamamlanan</button>
+    </div>
+
+    <ul class="todo-list" id="todoList">
+      <div class="loading">Yükleniyor...</div>
+    </ul>
+
+    <div class="footer">
+      <span id="countLabel"></span>
+      <button onclick="clearDone()">Tamamlananları sil</button>
+    </div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = 'https://gjevwpkefioivzflblam.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdqZXZ3cGtlZmlvaXZ6ZmxibGFtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzgwOTAxNjIsImV4cCI6MjA5MzY2NjE2Mn0.8xjlMgM3SEDKJVMNVk8SZwpeEEs8IYuOk1g-0TWGtbs';
+    const API = `${SUPABASE_URL}/rest/v1/todos`;
+
+    const HEADERS = {
+      'apikey': SUPABASE_ANON_KEY,
+      'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+      'Content-Type': 'application/json',
+      'Prefer': 'return=representation'
+    };
+
+    let todos = [];
+    let filter = 'all';
+
+    function showError(msg) {
+      const bar = document.getElementById('errorBar');
+      bar.textContent = msg;
+      bar.style.display = 'block';
+      setTimeout(() => bar.style.display = 'none', 4000);
+    }
+
+    async function api(method, path = '', body = null, extraHeaders = {}) {
+      const res = await fetch(API + path, {
+        method,
+        headers: { ...HEADERS, ...extraHeaders },
+        body: body ? JSON.stringify(body) : null
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.message || `HTTP ${res.status}`);
+      }
+      const text = await res.text();
+      return text ? JSON.parse(text) : [];
+    }
+
+    async function loadTodos() {
+      try {
+        todos = await api('GET', '?order=created_at.asc');
+        render();
+      } catch (e) {
+        showError('Görevler yüklenemedi: ' + e.message);
+      }
+    }
+
+    async function addTodo() {
+      const input = document.getElementById('todoInput');
+      const text = input.value.trim();
+      if (!text) return;
+
+      const btn = document.getElementById('addBtn');
+      btn.disabled = true;
+
+      try {
+        const [created] = await api('POST', '', { text, done: false });
+        todos.push(created);
+        input.value = '';
+        render();
+      } catch (e) {
+        showError('Görev eklenemedi: ' + e.message);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function toggle(id) {
+      const todo = todos.find(t => t.id === id);
+      if (!todo) return;
+      const newDone = !todo.done;
+      todo.done = newDone;
+      render();
+      try {
+        await api('PATCH', `?id=eq.${id}`, { done: newDone });
+      } catch (e) {
+        todo.done = !newDone;
+        render();
+        showError('Güncelleme başarısız: ' + e.message);
+      }
+    }
+
+    async function remove(id) {
+      const prev = [...todos];
+      todos = todos.filter(t => t.id !== id);
+      render();
+      try {
+        await api('DELETE', `?id=eq.${id}`);
+      } catch (e) {
+        todos = prev;
+        render();
+        showError('Silme başarısız: ' + e.message);
+      }
+    }
+
+    async function clearDone() {
+      const doneIds = todos.filter(t => t.done).map(t => t.id);
+      if (doneIds.length === 0) return;
+      const prev = [...todos];
+      todos = todos.filter(t => !t.done);
+      render();
+      try {
+        await api('DELETE', `?done=eq.true`);
+      } catch (e) {
+        todos = prev;
+        render();
+        showError('Silme başarısız: ' + e.message);
+      }
+    }
+
+    function setFilter(f, btn) {
+      filter = f;
+      document.querySelectorAll('.filters button').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      render();
+    }
+
+    function render() {
+      const list = document.getElementById('todoList');
+      const filtered = todos.filter(t =>
+        filter === 'all' ? true :
+        filter === 'active' ? !t.done :
+        t.done
+      );
+
+      if (filtered.length === 0) {
+        list.innerHTML = '<div class="empty">Görev yok</div>';
+      } else {
+        list.innerHTML = filtered.map(t => `
+          <li class="todo-item ${t.done ? 'done' : ''}" data-id="${t.id}">
+            <input type="checkbox" ${t.done ? 'checked' : ''} onchange="toggle(${t.id})">
+            <span>${escapeHtml(t.text)}</span>
+            <button class="delete-btn" onclick="remove(${t.id})">&#x2715;</button>
+          </li>
+        `).join('');
+      }
+
+      const remaining = todos.filter(t => !t.done).length;
+      document.getElementById('countLabel').textContent = `${remaining} görev kaldı`;
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    }
+
+    document.getElementById('todoInput').addEventListener('keydown', e => {
+      if (e.key === 'Enter') addTodo();
+    });
+
+    loadTodos();
+  </script>
+</body>
+</html>
